@@ -1,0 +1,246 @@
+-- FINAL WORKING MIHawk FARM (Completed & cleaned)
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+
+local farmEnabled = false
+local attackKey = "One" -- change to whichever key (e.g. "One", "Two", "E", etc.) to use for attacking/interacting
+local interactKey = "E"
+
+-- Clear UIs
+for i, gui in pairs(game.CoreGui:GetChildren()) do
+    if gui:IsA("ScreenGui") then gui:Destroy() end
+end
+
+-- Create UI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Parent = game.CoreGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 280, 0, 150)
+mainFrame.Position = UDim2.new(0, 100, 0, 100)
+mainFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Parent = screenGui
+
+-- Title Bar (Draggable)
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 25)
+titleBar.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+titleBar.BorderSizePixel = 0
+titleBar.Parent = mainFrame
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(0.7, 0, 1, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Mihawk Farm - WORKING"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = titleBar
+titleLabel.Position = UDim2.new(0, 5, 0, 0)
+
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0, 25, 0, 25)
+closeButton.Position = UDim2.new(1, -25, 0, 0)
+closeButton.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+closeButton.BorderSizePixel = 0
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.Parent = titleBar
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -10, 0, 30)
+statusLabel.Position = UDim2.new(0, 5, 0, 35)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Status: READY"
+statusLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+statusLabel.TextSize = 12
+statusLabel.Parent = mainFrame
+
+local toggleButton = Instance.new("TextButton")
+toggleButton.Size = UDim2.new(0.6, 0, 0, 30)
+toggleButton.Position = UDim2.new(0.2, 0, 0, 75)
+toggleButton.BackgroundColor3 = Color3.fromRGB(0, 100, 0)
+toggleButton.BorderSizePixel = 0
+toggleButton.Text = "START FARM"
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.TextSize = 12
+toggleButton.Parent = mainFrame
+
+-- Make draggable
+local dragStart, startPos, dragging = nil, nil, false
+
+titleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+    end
+end)
+
+titleBar.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+closeButton.MouseButton1Click:Connect(function()
+    farmEnabled = false
+    screenGui:Destroy()
+end)
+
+-- Utility to safely get player's HRP
+local function getHumanoidRootPart()
+    local char = player.Character
+    if not char then return nil end
+    return char:FindFirstChild("HumanoidRootPart")
+end
+
+-- Simulate key press
+local function pressKey(key)
+    pcall(function()
+        VirtualInputManager:SendKeyEvent(true, key, false, nil)
+        task.wait(0.05)
+        VirtualInputManager:SendKeyEvent(false, key, false, nil)
+    end)
+end
+
+-- Find Mihawk in workspace structure
+local function findMihawk()
+    local mihawk = Workspace:FindFirstChild("Main")
+    if mihawk then mihawk = mihawk:FindFirstChild("Characters") end
+    if mihawk then mihawk = mihawk:FindFirstChild("Glacier Isle") end
+    if mihawk then mihawk = mihawk:FindFirstChild("Mihawk") end
+    if mihawk then mihawk = mihawk:FindFirstChild("Mihawk") end
+    
+    if mihawk and mihawk:FindFirstChild("Humanoid") and mihawk.Humanoid.Health > 0 then
+        local hrp = mihawk:FindFirstChild("HumanoidRootPart") or mihawk:FindFirstChild("Torso") or mihawk:FindFirstChild("UpperTorso") or mihawk:FindFirstChild("Head")
+        return hrp or mihawk
+    end
+    return nil
+end
+
+-- Check if player has active quest values
+local function hasActiveQuest()
+    if not player:FindFirstChild("Quest") then return false end
+    for i, value in pairs(player.Quest:GetChildren()) do
+        if (value:IsA("StringValue") and value.Value ~= "") or (value:IsA("IntValue") and value.Value > 0) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Get quest NPC part (Main -> NPCs -> Quests -> 7)
+local function getQuest()
+    local questNPC = Workspace:FindFirstChild("Main")
+    if questNPC then questNPC = questNPC:FindFirstChild("NPCs") end
+    if questNPC then questNPC = questNPC:FindFirstChild("Quests") end
+    if questNPC then questNPC = questNPC:FindFirstChild("7") end
+    
+    if not questNPC then return false end
+    
+    local char = player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return false end
+    
+    local npcRoot = questNPC:FindFirstChild("HumanoidRootPart")
+                 or questNPC:FindFirstChild("Torso")
+                 or questNPC:FindFirstChild("UpperTorso")
+                 or questNPC:FindFirstChild("Head")
+                 or questNPC.PrimaryPart
+    
+    if not npcRoot then return false end
+    return npcRoot
+end
+
+-- Teleport near a target part
+local function teleportNear(part, offset)
+    offset = offset or Vector3.new(0, 3, 3)
+    local hrp = getHumanoidRootPart()
+    if not hrp then return false end
+    if not part then return false end
+    pcall(function()
+        hrp.CFrame = CFrame.new(part.Position + offset)
+    end)
+    return true
+end
+
+-- Main farming loop
+local function farmLoop()
+    statusLabel.Text = "Status: RUNNING"
+    while farmEnabled do
+        if not hasActiveQuest() then
+            statusLabel.Text = "Status: Getting quest..."
+            local npcPart = nil
+            local ok, result = pcall(getQuest)
+            if ok and result then
+                npcPart = result
+            end
+            if npcPart then
+                teleportNear(npcPart, Vector3.new(0, 3, 2))
+                task.wait(0.3)
+                pressKey(interactKey)
+                task.wait(0.4)
+                pressKey(interactKey)
+                task.wait(0.6)
+            else
+                statusLabel.Text = "Status: Quest NPC not found. Waiting..."
+                task.wait(2)
+            end
+        else
+            statusLabel.Text = "Status: Quest active, finding Mihawk..."
+            local mihawkPart = nil
+            local ok, result = pcall(findMihawk)
+            if ok and result then
+                mihawkPart = result
+            end
+            if mihawkPart then
+                statusLabel.Text = "Status: Mihawk found - engaging..."
+                teleportNear(mihawkPart, Vector3.new(0, 3, 5))
+                task.wait(0.3)
+                for i = 1, 10 do
+                    if not farmEnabled then break end
+                    pressKey(attackKey)
+                    task.wait(0.25)
+                end
+                task.wait(1)
+            else
+                statusLabel.Text = "Status: Mihawk not found. Scanning..."
+                task.wait(2)
+            end
+        end
+        task.wait(0.5)
+    end
+    statusLabel.Text = "Status: STOPPED"
+end
+
+-- Toggle button behavior
+toggleButton.MouseButton1Click:Connect(function()
+    farmEnabled = not farmEnabled
+    if farmEnabled then
+        toggleButton.Text = "STOP FARM"
+        toggleButton.BackgroundColor3 = Color3.fromRGB(120, 20, 20)
+        task.spawn(farmLoop)
+    else
+        toggleButton.Text = "START FARM"
+        toggleButton.BackgroundColor3 = Color3.fromRGB(0, 100, 0)
+    end
+end)
+
+-- Safety: destroy GUI when player leaves
+player.AncestryChanged:Connect(function()
+    if not player:IsDescendantOf(game) then
+        farmEnabled = false
+        if screenGui and screenGui.Parent then screenGui:Destroy() end
+    end
+end)
